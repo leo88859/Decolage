@@ -1,21 +1,23 @@
 # 🕵️ C'est qui ? — jeu interactif pour live TikTok
 
 Un mystère (rappeur, footballeur, perso d'animé, objet…) est caché derrière des cases.
-**Le chat pose des questions**, tu réponds **OUI / NON** d'un clic, et **le premier qui écrit la bonne réponse gagne**.
+**Tout est automatique** : le jeu tire un mystère au hasard parmi 205, révèle les indices et les lettres tout seul, et **le premier qui écrit la bonne réponse dans le chat gagne**. Toi, tu n'as rien à faire.
 Après chaque bonne réponse, le **top 3** des viewers qui ont trouvé le plus de mystères s'affiche.
 Une **voix d'animateur** commente tout : elle lit les questions, annonce les gagnants, remercie les cadeaux et rappelle les règles.
 
 | Action du viewer | Effet dans le jeu |
 |---|---|
-| Écrire une question avec « ? » | Elle arrive sur ton écran animateur, tu réponds, elle s'affiche et la voix la lit |
-| Écrire un nom | S'il est bon : il gagne, la manche se termine et le top 3 s'affiche |
+| Écrire un nom | S'il est bon : il gagne, la manche se termine et le top 3 s'affiche. S'il est faux, il s'affiche « RATÉ » à l'écran. S'il est presque bon, la voix dit « tu brûles » |
 | ❤️ Likes | Remplissent une jauge : à 200 likes, un indice gratuit pour tout le monde |
 | 🌹 Rose (ou tout cadeau de moins de 10 pièces) | Une lettre révélée par cadeau |
 | 💎 Cadeau de 10 pièces ou plus | Un indice écrit, lu par la voix |
 | 👑 Cadeau de 100 pièces ou plus | Indice + lettre, et il choisit la catégorie du prochain mystère |
 
-Si personne ne trouve, le jeu offre une lettre à 1 min 30, 2 min et 2 min 30, puis donne la réponse à 3 min.
+Déroulement d'une manche (mode automatique, par défaut) : 1er indice au départ, puis un indice ou une lettre toutes les 15 secondes environ, alerte « plus que 15 secondes », et la réponse est donnée à 2 min.
+Tous les 5 mystères, une **manche bonus** rapporte ×2 points.
 Il garde toujours environ 30 % des lettres cachées : on ne peut pas tout acheter.
+
+**Mode animateur** (facultatif) : mets la variable `MODE=animateur` pour revenir à l'ancien fonctionnement, où le chat pose des questions et tu réponds OUI / NON depuis l'écran animateur.
 
 ---
 
@@ -70,9 +72,8 @@ Les noms des menus de TikTok LIVE Studio changent selon les versions. Si tu n'as
 
 ## 4 bis. Sans ordinateur : tout depuis le téléphone
 
-Le jeu est mis en ligne sur **Render** (gratuit), puis :
-- **téléphone 1** : ouvre l'écran du jeu et fait le live en **partage d'écran** (mode « Jeux mobiles » de TikTok) ;
-- **téléphone 2** (ou tablette, ou un pote) : ouvre l'écran animateur pour répondre OUI / NON.
+Le jeu est mis en ligne sur **Render** (gratuit), puis **un seul téléphone suffit** : il ouvre l'écran du jeu et fait le live en **partage d'écran** (mode « Jeux mobiles » de TikTok).
+L'écran animateur (`/animateur`) est facultatif : il sert seulement à voir la réponse, passer un mystère ou remettre le classement à zéro.
 
 ### Mettre le jeu en ligne sur Render (une seule fois)
 
@@ -96,8 +97,8 @@ Le jeu est mis en ligne sur **Render** (gratuit), puis :
 3. Touche **« Activer la voix et le son »**. Pour choisir la voix, touche 2 fois vite le haut de l'écran.
 4. Active **Ne pas déranger** et mets le téléphone en charge.
 5. Lance le live TikTok en **« Jeux mobiles »** (partage d'écran) et accepte le partage du son si on te le propose. Puis reviens sur l'écran du jeu, et n'en sors plus.
-6. Sur le téléphone 2, ouvre `https://ton-adresse.onrender.com/animateur` et entre ton mot de passe. La pastille passe au vert une fois le live détecté. Si ce n'est pas fait après 1 minute, appuie sur « Connecter le live ».
-7. Appuie sur **▶️ Démarrer la partie** si elle n'a pas démarré toute seule.
+6. C'est tout : le jeu se branche tout seul sur ton live (avec `TIKTOK_PSEUDO`) dans la minute, et les manches s'enchaînent sans toi.
+   Si tu veux vérifier, ouvre `https://ton-adresse.onrender.com/animateur` (sur un autre appareil, ou avant de lancer le live) : la pastille est verte quand le live est détecté.
 
 ### Limites de la version gratuite
 
@@ -107,9 +108,10 @@ Le jeu est mis en ligne sur **Render** (gratuit), puis :
 
 ## 5. La voix
 
-La voix est celle de **ton navigateur** : gratuite, sans clé, elle tourne sur ton PC.
-Les plus naturelles sont les voix françaises « **Natural** » ou « **Online** » de **Microsoft Edge** et « **Google français** » dans Chrome.
-Choisis-la avec la touche **V** sur l'écran du jeu. Tu peux aussi la faire parler depuis l'écran animateur (« Faire parler la voix »).
+Par défaut, le jeu utilise une **voix naturelle** (voix neurales Microsoft, gratuites, sans clé) fabriquée par le serveur : **Henri** (homme, par défaut), **Rémy**, **Denise** ou **Vivienne**.
+Pour la changer : touche 2 fois vite le haut de l'écran du jeu (ou touche **V** sur ordinateur), choisis la voix, puis « Tester ».
+Si la voix naturelle ne répond pas, le jeu passe tout seul sur la voix du téléphone, pour ne jamais rester muet.
+Ce service n'est pas officiel : Microsoft peut le couper un jour. Dans ce cas, choisis une voix « de cet appareil » (sur iPhone, les voix « améliorées » sont les meilleures : Réglages → Accessibilité → Contenu énoncé → Voix → Français).
 
 Toutes les phrases sont dans `src/voix.js` : modifie-les ou ajoutes-en, le jeu tire au hasard pour ne pas se répéter.
 
@@ -130,7 +132,7 @@ Lance `npm test` après tes modifications : les tests vérifient que chaque myst
 
 ## 7. Réglages
 
-Dans `src/jeu.js`, en haut (`REGLAGES_PAR_DEFAUT`) : nombre de likes pour un indice, durée max d'une manche, prix des cadeaux pour un indice ou pour le choix de catégorie, fréquence des rappels de la voix…
+Dans `src/jeu.js`, en haut (`REGLAGES_PAR_DEFAUT`) : déroulement d'une manche automatique (`deroulement`, `dureeMaxAuto`), fréquence des manches bonus, nombre de likes pour un indice, durée max d'une manche, prix des cadeaux pour un indice ou pour le choix de catégorie, fréquence des rappels de la voix…
 
 Le classement est enregistré dans `data/classement.json` et survit aux redémarrages. Il se remet à zéro depuis l'écran animateur.
 

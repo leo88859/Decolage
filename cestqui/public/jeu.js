@@ -14,75 +14,96 @@
   ajuster();
 
   // ───────────── Réglages enregistrés ─────────────
-  const PAR_DEFAUT = { voix: "", vitesse: 1.05, hauteur: 1, volumeVoix: 1, volumeSons: 0.5, voixActive: true };
+  // La voix naturelle passe par le serveur du jeu : indisponible dans la démo sans serveur.
+  const NATURELLE_DISPO = !window.__demo;
+  const PAR_DEFAUT = { voix: NATURELLE_DISPO ? "n:henri" : "", vitesse: 1.05, hauteur: 1, volumeVoix: 1, volumeSons: 0.5, voixActive: true };
   let reglages = { ...PAR_DEFAUT };
   try {
     reglages = { ...PAR_DEFAUT, ...JSON.parse(localStorage.getItem("cestqui-voix") || "{}") };
   } catch { /* stockage indisponible */ }
+  if (!NATURELLE_DISPO && reglages.voix.startsWith("n:")) reglages.voix = "";
   function sauver() {
     try { localStorage.setItem("cestqui-voix", JSON.stringify(reglages)); } catch { /* rien */ }
+    envoyerReglagesVoix();
   }
   Sons.volume = reglages.volumeSons;
 
   // ───────────── Voix ─────────────
+  const NATURELLES = [
+    ["henri", "Henri — homme, énergique"],
+    ["remy", "Rémy — homme, naturel"],
+    ["denise", "Denise — femme, claire"],
+    ["vivienne", "Vivienne — femme, naturelle"],
+  ];
   const synth = window.speechSynthesis;
   let voixDispo = [];
-  const PREFEREES = [/natural/i, /online/i, /google/i, /denise|henri|eloise|vivienne|remy|thomas|amelie|audrey/i];
+  // Voix du téléphone, des meilleures aux moins bonnes.
+  const PREFEREES = [/premium/i, /enhanced|amelior/i, /natural/i, /online/i, /google/i, /denise|henri|eloise|vivienne|remy|thomas|amelie|audrey|aurelie/i];
+  const cleVoix = (v) => `${v.name} ${v.voiceURI ?? ""}`;
 
   function chargerVoix() {
-    if (!synth) return;
-    voixDispo = synth.getVoices().filter((v) => v.lang?.toLowerCase().startsWith("fr"));
+    voixDispo = synth ? synth.getVoices().filter((v) => v.lang?.toLowerCase().startsWith("fr")) : [];
     const sel = $("choixVoix");
     sel.innerHTML = "";
+    if (NATURELLE_DISPO) {
+      const g = document.createElement("optgroup");
+      g.label = "Voix naturelles (recommandé)";
+      for (const [cle, libelle] of NATURELLES) {
+        const o = document.createElement("option");
+        o.value = "n:" + cle;
+        o.textContent = libelle;
+        g.appendChild(o);
+      }
+      sel.appendChild(g);
+    }
+    const g2 = document.createElement("optgroup");
+    g2.label = "Voix de cet appareil";
     for (const v of voixDispo) {
       const o = document.createElement("option");
       o.value = v.name;
       o.textContent = `${v.name} (${v.lang})`;
-      sel.appendChild(o);
+      g2.appendChild(o);
     }
-    if (!voixDispo.length) {
-      const o = document.createElement("option");
-      o.textContent = "Aucune voix française trouvée";
-      sel.appendChild(o);
-    }
-    sel.value = voixChoisie()?.name ?? "";
+    if (voixDispo.length) sel.appendChild(g2);
+    sel.value = reglages.voix.startsWith("n:") ? reglages.voix : voixAppareil()?.name ?? "";
   }
 
-  function voixChoisie() {
+  function voixAppareil() {
     const exacte = voixDispo.find((v) => v.name === reglages.voix);
     if (exacte) return exacte;
     for (const motif of PREFEREES) {
-      const v = voixDispo.find((x) => motif.test(x.name) && /fr-FR/i.test(x.lang)) || voixDispo.find((x) => motif.test(x.name));
+      const v = voixDispo.find((x) => motif.test(cleVoix(x)) && /fr-FR/i.test(x.lang)) || voixDispo.find((x) => motif.test(cleVoix(x)));
       if (v) return v;
     }
     return voixDispo[0] ?? null;
   }
 
-  if (synth) {
-    chargerVoix();
-    synth.onvoiceschanged = chargerVoix;
-  }
+  chargerVoix();
+  if (synth) synth.onvoiceschanged = chargerVoix;
+
+  // La voix naturelle est jouée par le moteur audio des sons, débloqué au premier appui (obligatoire sur iPhone).
+  let echecsNaturelle = 0;
+  let sourceEnCours = null;
 
   const file = [];
   let parle = false;
   let secours = null;
 
-  function direSuivant() {
-    if (parle || !file.length || !synth) return;
-    const { texte } = file.shift();
+  function fini() {
+    clearTimeout(secours);
+    parle = false;
+    setTimeout(direSuivant, 250);
+  }
+
+  function direAppareil(texte) {
+    if (!synth) return fini();
     const u = new SpeechSynthesisUtterance(texte);
-    const v = voixChoisie();
+    const v = voixAppareil();
     if (v) u.voice = v;
     u.lang = v?.lang ?? "fr-FR";
     u.rate = reglages.vitesse;
     u.pitch = reglages.hauteur;
     u.volume = reglages.volumeVoix;
-    parle = true;
-    const fini = () => {
-      clearTimeout(secours);
-      parle = false;
-      setTimeout(direSuivant, 250);
-    };
     u.onend = fini;
     u.onerror = fini;
     // Si le navigateur oublie de signaler la fin, on repart quand même.
@@ -90,15 +111,57 @@
     synth.speak(u);
   }
 
-  function dire(texte, priorite) {
+  function direNaturelle({ texte, id }) {
+    const params = new URLSearchParams({
+      v: reglages.voix.slice(2),
+      r: String(Math.round((reglages.vitesse - 1) * 100)),
+      p: String(Math.round((reglages.hauteur - 1) * 40)),
+    });
+    let termine = false;
+    const echec = () => {
+      if (termine) return;
+      termine = true;
+      clearTimeout(secours);
+      echecsNaturelle++;
+      if (echecsNaturelle === 3) toast("Voix naturelle indisponible : voix du téléphone utilisée", "info");
+      direAppareil(texte); // cette phrase est quand même dite
+    };
+    secours = setTimeout(echec, 12000 + texte.length * 90);
+    fetch(`/voix/${id}?${params}`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((donnees) => Sons.decoder(donnees))
+      .then((tampon) => {
+        if (termine) return;
+        clearTimeout(secours);
+        sourceEnCours = Sons.jouerTampon(tampon, reglages.volumeVoix, () => {
+          sourceEnCours = null;
+          if (termine) return;
+          termine = true;
+          echecsNaturelle = 0;
+          fini();
+        });
+      })
+      .catch(echec);
+  }
+
+  function direSuivant() {
+    if (parle || !file.length) return;
+    const item = file.shift();
+    parle = true;
+    if (NATURELLE_DISPO && reglages.voix.startsWith("n:") && item.id && echecsNaturelle < 3) direNaturelle(item);
+    else direAppareil(item.texte);
+  }
+
+  function dire(texte, priorite, id) {
     if (!reglages.voixActive || !texte) return;
     if (priorite === "basse" && (parle || file.length)) return; // les rappels ne s'empilent pas
+    const item = { texte, priorite, id };
     if (priorite === "haute") {
       // passe devant les messages ordinaires
       const k = file.findIndex((x) => x.priorite !== "haute");
-      file.splice(k < 0 ? file.length : k, 0, { texte, priorite });
+      file.splice(k < 0 ? file.length : k, 0, item);
     } else {
-      file.push({ texte, priorite });
+      file.push(item);
     }
     while (file.length > 5) {
       const k = file.findIndex((x) => x.priorite !== "haute");
@@ -107,11 +170,23 @@
     direSuivant();
   }
 
-  // ───────────── Panneau de réglages (touche V) ─────────────
+  // Le serveur prépare l'audio des prochaines phrases avec la voix choisie.
+  let wsCourant = null;
+  function envoyerReglagesVoix() {
+    if (wsCourant?.readyState !== 1) return;
+    wsCourant.send(JSON.stringify({
+      type: "voixReglages",
+      voix: reglages.voix.startsWith("n:") ? reglages.voix.slice(2) : null,
+      vitesse: Math.round((reglages.vitesse - 1) * 100),
+      hauteur: Math.round((reglages.hauteur - 1) * 40),
+    }));
+  }
+
+  // ───────────── Panneau de réglages ─────────────
   const champs = ["vitesse", "hauteur", "volumeVoix", "volumeSons"];
   for (const c of champs) {
     $(c).value = reglages[c];
-    $(c).addEventListener("input", () => {
+    $(c).addEventListener("change", () => {
       reglages[c] = Number($(c).value);
       Sons.volume = reglages.volumeSons;
       sauver();
@@ -120,14 +195,19 @@
   $("voixActive").checked = reglages.voixActive;
   $("voixActive").addEventListener("change", () => {
     reglages.voixActive = $("voixActive").checked;
-    if (!reglages.voixActive) { file.length = 0; synth?.cancel(); }
+    if (!reglages.voixActive) { file.length = 0; synth?.cancel(); try { sourceEnCours?.stop(); } catch { /* rien */ } }
     sauver();
   });
   $("choixVoix").addEventListener("change", () => {
     reglages.voix = $("choixVoix").value;
+    echecsNaturelle = 0;
     sauver();
   });
-  $("testVoix").addEventListener("click", () => dire("Salut le chat ! Bienvenue dans C'est qui ! Une rose, c'est une lettre en plus !", "haute"));
+  $("testVoix").addEventListener("click", () => {
+    const texte = "Salut le chat ! Bienvenue dans C'est qui ! Une rose, c'est une lettre en plus !";
+    if (NATURELLE_DISPO && wsCourant?.readyState === 1) wsCourant.send(JSON.stringify({ type: "testVoix" }));
+    else dire(texte, "haute");
+  });
   $("fermerReglages").addEventListener("click", () => ($("reglages").hidden = true));
 
   // Garde l'écran du téléphone allumé pendant le live.
@@ -155,7 +235,7 @@
     Sons.reveiller();
     garderEcranAllume();
     $("activer").hidden = true;
-    // Débloque la voix (certains navigateurs exigent un premier « speak » après un clic).
+    // Débloque la voix du téléphone (le moteur audio est débloqué par Sons.reveiller juste au-dessus).
     if (synth) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); }
   });
 
@@ -208,7 +288,9 @@
   }
 
   function afficher(etat) {
-    $("categorie").textContent = etat.categorie ?? "…";
+    const auto = etat.mode === "auto";
+    $("categorie").textContent = (etat.bonus ? "⭐ ×2 · " : "") + (etat.categorie ?? "…");
+    $("categorie").classList.toggle("bonus", !!etat.bonus);
     afficherCases(etat);
 
     // Chrono
@@ -224,11 +306,19 @@
     const reste = etat.nbIndices - etat.indices.length;
     ecrire($("indices"),
       etat.indices.map((t, k) => `<div class="indice"><b>💡 ${k + 1}</b>${echapper(t)}</div>`).join("") +
-      (etat.phase === "jeu" && reste > 0 ? `<div class="indice-vide">🔒 ${reste} indice${reste > 1 ? "s" : ""} à débloquer avec les likes et les cadeaux</div>` : ""));
+      (etat.phase === "jeu" && reste > 0 ? `<div class="indice-vide">🔒 ${reste} indice${reste > 1 ? "s" : ""} ${auto ? " à venir · les likes et cadeaux les font tomber plus vite" : " à débloquer avec les likes et les cadeaux"}</div>` : ""));
 
     // Tableau
     const tab = $("tableau");
-    if (!etat.tableau.length) {
+    $("titreTableau").textContent = auto ? "💬 Le chat tente…" : "💬 Vos questions";
+    ecrire($("aideBas"), auto
+      ? "Écris ta <b>réponse</b> dans le chat !<br>Le <b>premier</b> qui trouve gagne."
+      : "Écris une <b>question</b> avec « ? » ou tente une <b>réponse</b> dans le chat !");
+    if (auto) {
+      ecrire(tab, etat.essais.length
+        ? etat.essais.map((q) => `<li><div class="q-texte">${echapper(q.texte)}<span class="q-auteur">${echapper(q.pseudo)}</span></div><span class="badge non">RATÉ</span></li>`).join("")
+        : `<li class="tableau-vide">Écris ta réponse dans le chat !</li>`);
+    } else if (!etat.tableau.length) {
       ecrire(tab, `<li class="tableau-vide">Pose ta question dans le chat ! Ex : « il est français ? »</li>`);
     } else {
       ecrire(tab, etat.tableau
@@ -239,7 +329,9 @@
         )
         .join(""));
     }
-    $("enAttente").textContent = etat.enAttente ? `${etat.enAttente} en attente · ${etat.nbTentatives} essais` : `${etat.nbTentatives} essais`;
+    $("enAttente").textContent = auto
+      ? `${etat.nbTentatives} essai${etat.nbTentatives > 1 ? "s" : ""}`
+      : etat.enAttente ? `${etat.enAttente} en attente · ${etat.nbTentatives} essais` : `${etat.nbTentatives} essais`;
 
     // Likes
     $("jaugeLikes").style.width = `${(etat.likes.jauge / etat.likes.seuil) * 100}%`;
@@ -308,7 +400,11 @@
   // ───────────── Connexion au serveur ─────────────
   function connecter() {
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-    ws.onopen = () => ws.send(JSON.stringify({ type: "bonjour", role: "jeu" }));
+    wsCourant = ws;
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "bonjour", role: "jeu" }));
+      envoyerReglagesVoix();
+    };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.type === "etat") {
@@ -316,7 +412,7 @@
         afficher(m.etat);
       } else if (m.type === "effet") {
         const e = m.effet;
-        if (e.type === "voix") dire(e.texte, e.priorite);
+        if (e.type === "voix") dire(e.texte, e.priorite, e.id);
         else if (e.type === "son") Sons.jouer(e.nom);
         else if (e.type === "toast") toast(e.texte, e.style);
       }

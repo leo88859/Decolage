@@ -4,12 +4,29 @@
 //   "effet"   → { type: "voix", texte, priorite } | { type: "son", nom } | { type: "toast", texte, style }
 
 import { EventEmitter } from "node:events";
-import { normaliser, contientReponse, estQuestion, pseudoPropre, couper } from "./texte.js";
+import { normaliser, contientReponse, estQuestion, estProche, affichable, pseudoPropre, couper } from "./texte.js";
 import { phrase } from "./voix.js";
 
 export const REGLAGES_PAR_DEFAUT = {
+  // "auto" : tout se fait seul (indices et lettres arrivent avec le temps), personne n'a besoin d'animer.
+  // "animateur" : le chat pose des questions oui/non et quelqu'un y répond depuis l'écran animateur.
+  mode: "auto",
+  // Mode auto : à quel moment arrive chaque aide (en ms depuis le début du mystère).
+  deroulement: [
+    { t: 0, type: "indice" },
+    { t: 20_000, type: "lettre" },
+    { t: 35_000, type: "indice" },
+    { t: 50_000, type: "lettre" },
+    { t: 65_000, type: "indice" },
+    { t: 80_000, type: "lettre" },
+    { t: 92_000, type: "lettre" },
+    { t: 104_000, type: "lettre" },
+  ],
+  dureeMaxAuto: 120_000, // mode auto : réponse donnée au bout de 2 min
+  bonusToutes: 5, // une manche bonus (points ×2) tous les 5 mystères
+  delaiBrule: 12_000, // pas plus d'un « tu brûles ! » toutes les 12 s
   seuilLikes: 200, // likes pour un indice gratuit
-  dureeMax: 180_000, // au-delà, la réponse est donnée
+  dureeMax: 180_000, // mode animateur : au-delà, la réponse est donnée
   aidesAuto: [90_000, 120_000, 150_000], // lettres offertes si ça bloque
   dureeTrouve: 6_000, // écran « trouvé »
   dureeTop3: 7_000, // écran « top 3 »
@@ -60,6 +77,17 @@ export class Jeu extends EventEmitter {
     this.indiceGratuitSuivant = "indice";
     this.phase = "attente"; // attente | jeu | trouve | top3
     this.m = null;
+    this.numeroManche = 0;
+    this.dernierBrule = 0;
+    this.essais = []; // derniers essais ratés affichables à l'écran
+  }
+
+  get auto() {
+    return this.r.mode === "auto";
+  }
+
+  duree() {
+    return this.auto ? this.r.dureeMaxAuto : this.r.dureeMax;
   }
 
   // ───────────── Outils internes ─────────────
@@ -145,7 +173,7 @@ export class Jeu extends EventEmitter {
 
   demarrer() {
     if (this.phase !== "attente") return;
-    this.voix(phrase("bienvenueLive", {}, this.hasard), "haute");
+    this.voix(phrase(this.auto ? "bienvenueLiveAuto" : "bienvenueLive", {}, this.hasard), "haute");
     this.nouveauMystere({ annonce: true });
   }
 
@@ -161,15 +189,41 @@ export class Jeu extends EventEmitter {
       indicesReveles: 0,
       debut: this.maintenant(),
       aidesDonnees: 0,
+      etape: 0,
+      alerte: false,
       trouvePar: null,
+      bonus: false,
     };
+    this.numeroManche++;
+    this.m.bonus = this.r.bonusToutes > 0 && this.numeroManche % this.r.bonusToutes === 0;
+    this.essais = [];
     this.phase = "jeu";
     this.phaseFin = 0;
     this.attente = [];
     this.tableau = [];
     this.tentatives = [];
     this.nbTentatives = 0;
-    if (annonce) this.voix(phrase("debutManche", { categorie: source.c }, this.hasard), "haute");
+    if (this.m.bonus) {
+      this.voix(phrase("bonus", {}, this.hasard), "haute");
+      this.toast("⭐ MANCHE BONUS : points ×2 !", "gros");
+    }
+    if (this.auto) {
+      // Le premier indice tombe tout de suite, la voix le lit avec l'annonce.
+      let premier = null;
+      while (this.m.etape < this.r.deroulement.length && this.r.deroulement[this.m.etape].t <= 0) {
+        const pas = this.r.deroulement[this.m.etape++];
+        if (pas.type === "indice") premier = this.revelerIndice() ?? premier;
+        else this.revelerLettre();
+      }
+      if (annonce) {
+        this.voix(
+          premier ? phrase("debutAuto", { categorie: source.c, indice: premier }, this.hasard) : phrase("debutAutoSansIndice", { categorie: source.c }, this.hasard),
+          "haute",
+        );
+      }
+    } else if (annonce) {
+      this.voix(phrase("debutManche", { categorie: source.c }, this.hasard), "haute");
+    }
     this.son("nouveau");
     // Cadeaux reçus pendant l'écran de fin : ils comptent pour cette manche.
     while (this.bonusEnAttente.indices > 0) {
@@ -184,7 +238,7 @@ export class Jeu extends EventEmitter {
   }
 
   trouver(j) {
-    j.bonnes++;
+    j.bonnes += this.m.bonus ? 2 : 1;
     j.dernierAt = this.maintenant();
     this.m.trouvePar = { id: j.id, pseudo: j.pseudo };
     this.phase = "trouve";
@@ -260,16 +314,35 @@ export class Jeu extends EventEmitter {
       this.toast("❤️ Jauge de likes pleine : indice gratuit !", "likes");
       this.change();
     }
-    // Aides automatiques si personne ne trouve.
-    const aide = this.r.aidesAuto[this.m.aidesDonnees];
-    if (aide !== undefined && ecoule >= aide) {
-      this.m.aidesDonnees++;
-      if (this.revelerLettre()) {
-        this.voix(phrase("aideAuto", {}, this.hasard));
+    if (this.auto) {
+      // Mode auto : indices et lettres arrivent tout seuls.
+      while (this.m.etape < this.r.deroulement.length && ecoule >= this.r.deroulement[this.m.etape].t) {
+        const pas = this.r.deroulement[this.m.etape++];
+        let ind = null;
+        if (pas.type === "indice") ind = this.revelerIndice();
+        if (ind) {
+          this.voix(phrase("indiceAuto", { n: this.m.indicesReveles, indice: ind }, this.hasard), "haute");
+        } else if (this.revelerLettre() && this.m.etape % 2 === 0) {
+          this.voix(phrase("lettreAuto", {}, this.hasard));
+        }
         this.change();
       }
+    } else {
+      // Mode animateur : aides si personne ne trouve.
+      const aide = this.r.aidesAuto[this.m.aidesDonnees];
+      if (aide !== undefined && ecoule >= aide) {
+        this.m.aidesDonnees++;
+        if (this.revelerLettre()) {
+          this.voix(phrase("aideAuto", {}, this.hasard));
+          this.change();
+        }
+      }
     }
-    if (ecoule >= this.r.dureeMax) {
+    if (!this.m.alerte && this.duree() - ecoule <= 15_000) {
+      this.m.alerte = true;
+      this.voix(phrase("alerte15", {}, this.hasard), "haute");
+    }
+    if (ecoule >= this.duree()) {
       this.revelerReponse();
       return;
     }
@@ -277,7 +350,7 @@ export class Jeu extends EventEmitter {
     if (t - this.dernierRappel >= this.r.delaiRappel && ecoule > 15_000) {
       this.dernierRappel = t;
       const reste = this.r.seuilLikes - this.likes.jauge;
-      this.voix(phrase("rappels", { reste, seuil: this.r.seuilLikes }, this.hasard), "basse");
+      this.voix(phrase(this.auto ? "rappelsAuto" : "rappels", { reste, seuil: this.r.seuilLikes }, this.hasard), "basse");
     }
   }
 
@@ -308,7 +381,7 @@ export class Jeu extends EventEmitter {
       return;
     }
 
-    if (estQuestion(brut)) {
+    if (!this.auto && estQuestion(brut)) {
       const n = normaliser(brut);
       if (this.attente.some((q) => q.norm === n) || this.tableau.some((q) => q.norm === n)) return;
       if (this.attente.filter((q) => q.auteurId === j.id).length >= this.r.questionsParJoueur) return;
@@ -320,6 +393,15 @@ export class Jeu extends EventEmitter {
 
     // Tentative ratée (ou message quelconque) : gardée pour l'animateur.
     this.nbTentatives++;
+    if (affichable(brut) && !brut.includes("?")) {
+      this.essais.unshift({ id: this.prochainId, texte: brut, pseudo: j.pseudo });
+      this.essais.length = Math.min(this.essais.length, 6);
+    }
+    const t = this.maintenant();
+    if (t - this.dernierBrule >= this.r.delaiBrule && estProche(brut, [this.m.reponse, ...this.m.alias])) {
+      this.dernierBrule = t;
+      this.voix(phrase("brule", { pseudo: j.pseudo }, this.hasard));
+    }
     this.tentatives.unshift({ id: this.prochainId++, texte: couper(brut, 60), auteurId: j.id, pseudo: j.pseudo });
     this.tentatives.length = Math.min(this.tentatives.length, 15);
     this.change();
@@ -490,7 +572,11 @@ export class Jeu extends EventEmitter {
       trouvePar: fin ? this.m?.trouvePar ?? null : null,
       reponse: fin ? this.m?.reponse ?? null : null,
       likes: { jauge: Math.min(this.likes.jauge, this.r.seuilLikes), seuil: this.r.seuilLikes, total: this.likes.total },
-      chrono: this.m && this.phase === "jeu" ? { debut: this.m.debut, max: this.r.dureeMax, maintenant: this.maintenant() } : null,
+      chrono: this.m && this.phase === "jeu" ? { debut: this.m.debut, max: this.duree(), maintenant: this.maintenant() } : null,
+      mode: this.r.mode,
+      bonus: !!this.m?.bonus,
+      numeroManche: this.numeroManche,
+      essais: this.essais.slice(0, 4).map(({ id, texte, pseudo }) => ({ id, texte, pseudo })),
       choixCategorie: this.choixCategorie ? { pseudo: this.choixCategorie.pseudo, categories: this.categories } : null,
       categorieSuivante: this.categorieSuivante,
       reglages: { cadeauIndiceMin: this.r.cadeauIndiceMin, grosCadeauMin: this.r.grosCadeauMin },

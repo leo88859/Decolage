@@ -469,3 +469,7 @@ kbd { background: #333; padding: 2px 8px; border-radius: 6px; }
 .reglages select, .reglages button { font: inherit; padding: 8px; border-radius: 10px; }
 .reglages .boutons { display: flex; gap: 10px; }
 .reglages .boutons button { flex: 1; cursor: pointer; }
+
+.categorie.bonus { background: linear-gradient(90deg, #ffd23f, #ff8a3d); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .categorie.bonus { animation: none; } }

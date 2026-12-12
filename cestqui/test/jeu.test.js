@@ -10,7 +10,7 @@ function nouveauJeu(mysteres = [{ c: "Musique FR", r: "Ninho", i: ["Essonne", "D
   let t = 1_000_000;
   const horloge = { avancer: (ms) => (t += ms) };
   const effets = [];
-  const jeu = new Jeu({ mysteres, maintenant: () => t, hasard: () => 0.42, reglages });
+  const jeu = new Jeu({ mysteres, maintenant: () => t, hasard: () => 0.42, reglages: { mode: "animateur", bonusToutes: 0, ...reglages } });
   jeu.on("effet", (e) => effets.push(e));
   return { jeu, horloge, effets, voix: () => effets.filter((e) => e.type === "voix").map((e) => e.texte) };
 }
@@ -225,4 +225,63 @@ test("l'animateur peut valider une réponse mal orthographiée", () => {
 test("le classement se recharge depuis la sauvegarde", () => {
   const jeu = new Jeu({ mysteres: MYSTERES, classement: [{ id: "a", pseudo: "Amy", bonnes: 4, dernierAt: 1 }] });
   assert.deepEqual(jeu.classement(), [{ id: "a", pseudo: "Amy", bonnes: 4 }]);
+});
+
+// ───────────── Mode automatique ─────────────
+
+test("mode auto : premier indice tout de suite, puis lettres et indices tout seuls", () => {
+  const { jeu, horloge, voix } = nouveauJeu(undefined, { mode: "auto" });
+  jeu.demarrer();
+  assert.deepEqual(jeu.etatPublic().indices, ["Essonne"]);
+  assert.ok(voix().some((v) => v.includes("Musique FR") && v.includes("Essonne")));
+  horloge.avancer(20_000);
+  jeu.tick();
+  assert.equal(jeu.cases().filter((c) => c.c).length, 1);
+  horloge.avancer(15_000);
+  jeu.tick();
+  assert.deepEqual(jeu.etatPublic().indices, ["Essonne", "Destin"]);
+  assert.ok(voix().some((v) => v.includes("Destin")));
+});
+
+test("mode auto : les questions ne vont pas dans une file, les essais ratés s'affichent", () => {
+  const { jeu } = nouveauJeu(undefined, { mode: "auto" });
+  jeu.demarrer();
+  jeu.message(viewer("zlena"), "il est français ?");
+  jeu.message(viewer("axel"), "booba");
+  jeu.message(viewer("x"), "espèce de connard");
+  assert.equal(jeu.etatAnimateur().attente.length, 0);
+  assert.deepEqual(jeu.etatPublic().essais.map((e) => e.texte), ["booba"]);
+});
+
+test("mode auto : alerte 15 s puis réponse donnée au bout de 2 min", () => {
+  const { jeu, horloge, voix } = nouveauJeu(undefined, { mode: "auto" });
+  jeu.demarrer();
+  horloge.avancer(106_000);
+  jeu.tick();
+  assert.ok(voix().some((v) => v.includes("quinze secondes")));
+  horloge.avancer(14_000);
+  jeu.tick();
+  assert.equal(jeu.phase, "trouve");
+  assert.equal(jeu.etatPublic().reponse, "Ninho");
+});
+
+test("mode auto : « tu brûles ! » quand on est presque bon", () => {
+  const { jeu, voix } = nouveauJeu([{ c: "Musique FR", r: "Aya Nakamura", i: ["a", "b"] }], { mode: "auto" });
+  jeu.demarrer();
+  jeu.message(viewer("amy"), "aya nkmra");
+  assert.equal(jeu.phase, "jeu");
+  assert.ok(voix().some((v) => v.includes("amy")));
+});
+
+test("manche bonus : tous les 5 mystères, la bonne réponse compte double", () => {
+  const { jeu, horloge } = nouveauJeu(undefined, { mode: "auto", bonusToutes: 5 });
+  jeu.demarrer();
+  for (let k = 1; k < 5; k++) {
+    assert.equal(jeu.etatPublic().bonus, false);
+    jeu.passer();
+  }
+  assert.equal(jeu.etatPublic().bonus, true);
+  jeu.message(viewer("amy"), "ninho");
+  assert.equal(jeu.classement()[0].bonnes, 2);
+  horloge.avancer(1);
 });

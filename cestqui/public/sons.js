@@ -45,7 +45,28 @@
     jouer(nom) {
       try { SONS[nom]?.(); } catch { /* son bloqué tant que la page n'a pas été cliquée */ }
     },
-    reveiller() { contexte(); },
+    reveiller() {
+      const c = contexte();
+      // iPhone : un son muet joué pendant l'appui débloque l'audio pour la suite.
+      const o = c.createOscillator(), g = c.createGain();
+      g.gain.value = 0;
+      o.connect(g).connect(c.destination);
+      o.start();
+      o.stop(c.currentTime + 0.05);
+    },
+    decoder(donnees) {
+      return new Promise((ok, ko) => contexte().decodeAudioData(donnees, ok, ko));
+    },
+    jouerTampon(tampon, vol, quandFini) {
+      const c = contexte();
+      const s = c.createBufferSource(), g = c.createGain();
+      s.buffer = tampon;
+      g.gain.value = vol;
+      s.connect(g).connect(c.destination);
+      s.onended = quandFini;
+      s.start();
+      return s;
+    },
     set volume(v) { volume = v; },
     get volume() { return volume; },
   };

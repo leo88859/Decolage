@@ -6,6 +6,7 @@
 //   MOT_DE_PASSE   mot de passe de l'écran animateur. OBLIGATOIRE si le jeu est en ligne.
 //   TIKTOK_PSEUDO  ton pseudo TikTok : le serveur se branche tout seul sur ton live dès qu'il commence.
 //   EULER_API_KEY  clé Euler Stream si la lecture du chat est refusée sans clé.
+//   MODE           "auto" (par défaut : tout est automatique) ou "animateur" (questions oui/non).
 //   PORT, HOTE     port et adresse d'écoute.
 
 import http from "node:http";
@@ -16,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { Jeu } from "./src/jeu.js";
 import { Simulateur } from "./src/simulateur.js";
+import { VoixNeurale } from "./src/voixneurale.js";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3333;
@@ -35,7 +37,11 @@ try {
   /* premier lancement */
 }
 
-const jeu = new Jeu({ mysteres, classement });
+const MODE = process.env.MODE === "animateur" ? "animateur" : "auto";
+const jeu = new Jeu({ mysteres, classement, reglages: { mode: MODE } });
+const voixNeurale = new VoixNeurale();
+// Réglages de voix du dernier écran de jeu connecté : sert à préparer l'audio à l'avance.
+let voixPreferee = { voix: "henri", vitesse: 5, hauteur: 0 };
 const simu = new Simulateur(jeu);
 
 // Sauvegarde du classement (il survit à un redémarrage).
@@ -75,6 +81,26 @@ const ROUTES = { "/": "jeu.html", "/jeu": "jeu.html", "/animateur": "animateur.h
 
 const serveur = http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
+  const voix = url.pathname.match(/^\/voix\/(\d+)$/);
+  if (voix) {
+    const p = url.searchParams;
+    voixNeurale
+      .audio(voix[1], p.get("v") ?? "henri", { vitesse: p.get("r"), hauteur: p.get("p") })
+      .then((mp3) => {
+        if (!mp3) {
+          res.writeHead(404);
+          return res.end();
+        }
+        res.writeHead(200, { "content-type": "audio/mpeg", "content-length": mp3.length, "cache-control": "private, max-age=3600" });
+        res.end(mp3);
+      })
+      .catch((e) => {
+        console.warn("[voix] indisponible :", e?.message ?? e);
+        res.writeHead(503);
+        res.end();
+      });
+    return;
+  }
   if (url.pathname === "/ping") {
     res.writeHead(204, { "cache-control": "no-store" });
     return res.end();
@@ -114,7 +140,13 @@ function diffuserEtat() {
 }
 
 jeu.on("change", diffuserEtat);
-jeu.on("effet", (effet) => {
+jeu.on("effet", (brut) => {
+  let effet = brut;
+  if (effet.type === "voix") {
+    effet = { ...effet, id: voixNeurale.enregistrer(effet.texte) };
+    // On prépare le MP3 tout de suite : il sera prêt quand l'écran le demandera.
+    if (voixPreferee.voix && voixNeurale.echecs < 5) voixNeurale.audio(effet.id, voixPreferee.voix, voixPreferee).catch(() => {});
+  }
   for (const ws of wss.clients) {
     // La voix et les sons ne sortent que de l'écran du jeu (capturé par le live).
     if (ws.role === "jeu" || effet.type === "toast") envoyer(ws, { type: "effet", effet });
@@ -191,6 +223,14 @@ wss.on("connection", (ws, req) => {
       }
       return envoyer(ws, etatPour(ws));
     }
+    if (m.type === "voixReglages") {
+      voixPreferee = { voix: m.voix ? String(m.voix) : null, vitesse: Number(m.vitesse) || 0, hauteur: Number(m.hauteur) || 0 };
+      return;
+    }
+    if (m.type === "testVoix") {
+      const texte = "Salut le chat ! Bienvenue dans C'est qui ! Une rose, c'est une lettre en plus !";
+      return envoyer(ws, { type: "effet", effet: { type: "voix", texte, priorite: "haute", id: voixNeurale.enregistrer(texte) } });
+    }
     if (ws.role !== "animateur" || !ACTIONS[m.type]) return;
     try {
       await ACTIONS[m.type](m);
@@ -218,6 +258,9 @@ if (reconnexionAuto) {
   setInterval(essayerConnexionAuto, 60_000);
 }
 
+// Mode auto : la partie démarre toute seule, personne n'a besoin d'appuyer sur « Démarrer ».
+if (MODE === "auto") setTimeout(() => jeu.demarrer(), 1_500);
+
 setInterval(() => jeu.tick(), 250);
 // Le chrono avance : on renvoie l'état une fois par seconde pendant une manche.
 setInterval(() => jeu.phase === "jeu" && diffuserEtat(), 1000);
@@ -234,6 +277,6 @@ serveur.listen(PORT, HOTE, () => {
   console.log(`  Écran du jeu (à capturer en live) : ${base}/`);
   console.log(`  Ton écran d'animateur             : ${base}/animateur`);
   console.log("");
-  console.log(`  ${mysteres.length} mystères chargés. Ctrl+C pour arrêter.`);
+  console.log(`  Mode ${MODE === "auto" ? "automatique (rien à faire)" : "animateur"} · ${mysteres.length} mystères chargés. Ctrl+C pour arrêter.`);
   console.log("");
 });

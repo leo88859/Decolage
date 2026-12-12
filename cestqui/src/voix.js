@@ -5,6 +5,41 @@ export const PHRASES = {
   bienvenueLive: [
     "Bienvenue dans C'est qui ! Un mystère est caché derrière les cases. Posez des questions dans le chat, on vous répond par oui ou par non, et le premier qui trouve gagne !",
   ],
+  bienvenueLiveAuto: [
+    "Bienvenue dans C'est qui ! Un mystère est caché derrière les cases. Les indices arrivent un par un : écrivez votre réponse dans le chat, le premier qui trouve gagne !",
+  ],
+  debutAuto: [
+    "Nouveau mystère ! Catégorie : {categorie}. Premier indice : {indice}",
+    "C'est reparti ! Catégorie {categorie}. Premier indice : {indice}",
+    "On enchaîne ! Catégorie {categorie}. Indice numéro un : {indice}",
+    "Nouveau mystère, catégorie {categorie} ! Premier indice : {indice}",
+  ],
+  debutAutoSansIndice: [
+    "Nouveau mystère ! Catégorie : {categorie}. À vous de jouer !",
+  ],
+  bonus: [
+    "Attention, manche bonus ! Celui qui trouve gagne deux points !",
+    "Manche bonus ! Cette fois, ça compte double !",
+  ],
+  indiceAuto: [
+    "Indice numéro {n} : {indice}",
+    "Nouvel indice : {indice}",
+    "Indice {n} ! {indice}",
+  ],
+  lettreAuto: [
+    "Et hop, une nouvelle lettre !",
+    "Une lettre de plus, regardez bien !",
+    "Nouvelle lettre ! Ça devient facile, là !",
+  ],
+  alerte15: [
+    "Plus que quinze secondes ! Envoyez vos réponses !",
+    "Attention, plus que quinze secondes !",
+  ],
+  brule: [
+    "Oh, {pseudo}, tu brûles !",
+    "{pseudo} y est presque ! Ça brûle !",
+    "Pas loin du tout, {pseudo} !",
+  ],
   debutManche: [
     "Nouveau mystère ! Catégorie : {categorie}. À vos questions !",
     "C'est reparti ! Cette fois, c'est dans la catégorie {categorie}. Qui va trouver en premier ?",
@@ -77,6 +112,18 @@ export const PHRASES = {
   bienvenue: [
     "Bienvenue {pseudo} ! Pose une question ou tente ta chance dans le chat !",
     "Salut {pseudo} ! Le but : trouver qui se cache derrière les cases !",
+  ],
+  rappelsAuto: [
+    "Vous venez d'arriver ? Le but : trouver ce qui se cache derrière les cases. Écrivez votre réponse directement dans le chat !",
+    "Petit rappel : une rose, c'est une lettre révélée tout de suite pour tout le monde !",
+    "Continuez à liker ! Encore {reste} likes et un indice tombe !",
+    "Un cadeau à 10 pièces ou plus, et c'est un indice en avance !",
+    "Le classement est en direct ! Chaque bonne réponse te fait monter. Qui sera dans le top 3 ?",
+    "Pensez à vous abonner pour ne rater aucune partie !",
+    "Toutes les cinq manches, une manche bonus qui compte double !",
+    "Un gros cadeau à 100 pièces ou plus : indice, lettre, et tu choisis le thème suivant !",
+    "Partagez le live à vos potes, plus on est nombreux, plus c'est drôle !",
+    "Pas besoin de majuscules ni d'accents : écrivez juste le nom !",
   ],
   rappels: [
     "Vous venez d'arriver ? Le but est simple : trouver ce qui se cache derrière les cases. Posez une question dans le chat, ou tentez directement une réponse !",

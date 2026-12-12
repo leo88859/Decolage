@@ -30,6 +30,36 @@ export function distance(a, b) {
   return prec[b.length];
 }
 
+/** Mots qu'on n'affiche jamais en grand à l'écran. */
+const MOTS_INTERDITS = new Set(
+  "con conne connard connasse pute putain salope salaud encule enculer nique niquer ntm fdp pd batard merde chienne negro negre bougnoule tapette gouine suce sucer bite chatte couille couilles sexe porn porno nazi hitler".split(" "),
+);
+
+/** Le message peut-il être affiché à l'écran du live ? (court, sans lien, sans grossièreté) */
+export function affichable(message) {
+  const brut = String(message ?? "").trim();
+  if (!brut || brut.length > 28) return false;
+  if (/https?:|www\.|\.(com|fr|net|gg)\b|@/i.test(brut)) return false;
+  return !normaliser(brut).split(" ").some((m) => MOTS_INTERDITS.has(m));
+}
+
+/** Le message est-il presque la bonne réponse ? (pour « ça brûle ! ») */
+export function estProche(message, reponses) {
+  const mots = normaliser(message).split(" ").filter(Boolean);
+  for (const brute of reponses) {
+    const cible = normaliser(brute);
+    const longueur = cible.replace(/ /g, "").length;
+    if (longueur < 5) continue;
+    const n = cible.split(" ").length;
+    const marge = fautesTolerees(longueur) + 2;
+    for (let i = 0; i + n <= mots.length; i++) {
+      const fenetre = mots.slice(i, i + n).join(" ");
+      if (Math.abs(fenetre.length - cible.length) <= marge && distance(fenetre, cible) <= marge) return true;
+    }
+  }
+  return false;
+}
+
 /** Fautes tolérées selon la longueur de la réponse. */
 function fautesTolerees(longueur) {
   if (longueur >= 9) return 2;
