@@ -125,3 +125,29 @@ ol.questions, ol.tentatives, ol.classement { list-style: none; padding: 0; margi
 .toast { background: #2a2170; border: 1px solid var(--violet); padding: 10px 14px; border-radius: 12px; animation: sortie 4s forwards; max-width: 360px; }
 .toast.erreur { border-color: var(--rouge); background: #4a1730; }
 @keyframes sortie { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
+.verrou {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 5, 30, 0.95);
+  display: grid;
+  place-items: center;
+  z-index: 50;
+  padding: 16px;
+}
+.verrou[hidden] { display: none; }
+.verrou form { display: grid; gap: 12px; width: min(360px, 100%); background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; padding: 20px; }
+.verrou h2 { margin: 0; }
+.verrou p { margin: 0; color: var(--doux); }
+
+/* Téléphone : gros boutons faciles à toucher */
+@media (max-width: 700px) {
+  .barre { padding: 10px 12px; position: static; }
+  .barre h1 small { display: block; margin: 4px 0 0; }
+  .tiktok input { flex: 1 1 100%; }
+  .grille { padding: 10px; gap: 10px; }
+  .questions li { grid-template-columns: 1fr; }
+  .questions .actions button { flex: 1; padding: 14px 0; font-size: 18px; }
+  .secret { font-size: 30px; }
+  .boutons button { flex: 1 1 45%; padding: 12px; }
+}

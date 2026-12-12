@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
   <title>C'est qui ? — animateur</title>
   <link rel="stylesheet" href="animateur.css" />
 </head>
@@ -81,6 +82,14 @@
   </main>
 
   <div id="toasts"></div>
+  <div id="verrou" class="verrou" hidden>
+    <form id="formMdp">
+      <h2>🔒 Écran animateur</h2>
+      <p id="verrouMessage">Mot de passe demandé.</p>
+      <input id="champMdp" type="password" autocomplete="current-password" placeholder="mot de passe" />
+      <button class="principal">Entrer</button>
+    </form>
+  </div>
   <script src="animateur.js"></script>
 </body>
 </html>

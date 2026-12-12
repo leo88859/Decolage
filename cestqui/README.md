@@ -68,6 +68,43 @@ Les noms des menus de TikTok LIVE Studio changent selon les versions. Si tu n'as
 - La lecture du chat passe par une bibliothèque **non officielle** (`tiktok-live-connector`), qui utilise un service de signature (Euler Stream). En cas de refus ou de limite, crée une clé gratuite sur eulerstream.com et colle-la dans le champ « clé Euler Stream ».
 - Quand TikTok change quelque chose, la bibliothèque peut casser. Mets-la à jour avec `npm update tiktok-live-connector`.
 
+## 4 bis. Sans ordinateur : tout depuis le téléphone
+
+Le jeu est mis en ligne sur **Render** (gratuit), puis :
+- **téléphone 1** : ouvre l'écran du jeu et fait le live en **partage d'écran** (mode « Jeux mobiles » de TikTok) ;
+- **téléphone 2** (ou tablette, ou un pote) : ouvre l'écran animateur pour répondre OUI / NON.
+
+### Mettre le jeu en ligne sur Render (une seule fois)
+
+1. Va sur **render.com** et crée un compte avec **« Continuer avec GitHub »**.
+2. **New +** → **Web Service** → choisis le dépôt **Decolage**.
+3. Remplis :
+   - **Branch** : la branche qui contient le dossier `cestqui`
+   - **Root Directory** : `cestqui`
+   - **Build Command** : `npm install`
+   - **Start Command** : `npm start`
+   - **Instance Type** : **Free**
+4. Dans **Environment Variables**, ajoute :
+   - `MOT_DE_PASSE` : un mot de passe à toi (**obligatoire**, il protège l'écran animateur)
+   - `TIKTOK_PSEUDO` : ton pseudo TikTok sans @ (le jeu se branche tout seul sur ton live dès qu'il commence)
+5. **Create Web Service**. Après 2 à 5 minutes, Render te donne une adresse du type `https://cestqui-xxxx.onrender.com`.
+
+### Le jour du live
+
+1. **5 minutes avant**, ouvre l'adresse sur le téléphone 1 : le serveur gratuit dort quand personne ne l'utilise et met environ 1 minute à se réveiller.
+2. Sur le téléphone 1, dans Safari ou Chrome, ouvre `https://ton-adresse.onrender.com/`. Pour le plein écran, ajoute la page à l'écran d'accueil (menu Partager → « Sur l'écran d'accueil »), puis ouvre-la depuis l'icône.
+3. Touche **« Activer la voix et le son »**. Pour choisir la voix, touche 2 fois vite le haut de l'écran.
+4. Active **Ne pas déranger** et mets le téléphone en charge.
+5. Lance le live TikTok en **« Jeux mobiles »** (partage d'écran) et accepte le partage du son si on te le propose. Puis reviens sur l'écran du jeu, et n'en sors plus.
+6. Sur le téléphone 2, ouvre `https://ton-adresse.onrender.com/animateur` et entre ton mot de passe. La pastille passe au vert une fois le live détecté. Si ce n'est pas fait après 1 minute, appuie sur « Connecter le live ».
+7. Appuie sur **▶️ Démarrer la partie** si elle n'a pas démarré toute seule.
+
+### Limites de la version gratuite
+
+- Le **classement est remis à zéro** quand Render redémarre le serveur (après une mise à jour, ou après une longue période sans utilisation).
+- TikTok refuse parfois la lecture du chat depuis un hébergeur. Si la pastille reste rouge, crée une clé gratuite sur eulerstream.com et ajoute-la dans Render (variable `EULER_API_KEY`).
+- Le son de la voix est capté en partage d'écran sur la plupart des téléphones, mais pas tous : fais un essai avant d'annoncer ton live.
+
 ## 5. La voix
 
 La voix est celle de **ton navigateur** : gratuite, sans clé, elle tourne sur ton PC.

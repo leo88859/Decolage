@@ -130,8 +130,30 @@
   $("testVoix").addEventListener("click", () => dire("Salut le chat ! Bienvenue dans C'est qui ! Une rose, c'est une lettre en plus !", "haute"));
   $("fermerReglages").addEventListener("click", () => ($("reglages").hidden = true));
 
+  // Garde l'écran du téléphone allumé pendant le live.
+  let verrouEcran = null;
+  async function garderEcranAllume() {
+    try { verrouEcran = await navigator.wakeLock?.request("screen"); } catch { /* non pris en charge */ }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && $("activer").hidden) garderEcranAllume();
+  });
+
+  // Sur téléphone : double appui en haut de l'écran = réglages de la voix.
+  let dernierAppui = 0;
+  scene.addEventListener("click", (e) => {
+    if (e.clientY > window.innerHeight * 0.2) return;
+    const t = Date.now();
+    if (t - dernierAppui < 400) $("reglages").hidden = !$("reglages").hidden;
+    dernierAppui = t;
+  });
+
+  // En ligne, les hébergeurs gratuits endorment le serveur s'il ne reçoit rien : on le garde réveillé.
+  setInterval(() => fetch("/ping", { cache: "no-store" }).catch(() => {}), 4 * 60_000);
+
   $("btnActiver").addEventListener("click", () => {
     Sons.reveiller();
+    garderEcranAllume();
     $("activer").hidden = true;
     // Débloque la voix (certains navigateurs exigent un premier « speak » après un clic).
     if (synth) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); }

@@ -24,7 +24,7 @@ html, body {
 
 /* Scène au format vertical TikTok, mise à l'échelle par jeu.js */
 #scene {
-  position: absolute;
+  position: fixed; /* fixe : le téléphone ne dézoome pas la page */
   left: 0;
   top: 0;
   width: 1080px;
@@ -428,7 +428,11 @@ html, body {
   background: rgba(0, 0, 0, 0.75);
   z-index: 100;
   font-size: 18px;
+  padding: 16px;
+  grid-template-columns: minmax(0, 520px);
+  justify-content: center;
 }
+.activer p { margin: 0; }
 .activer button {
   font: inherit;
   font-size: 26px;
@@ -439,6 +443,7 @@ html, body {
   background: var(--jaune);
   color: #1b1446;
   cursor: pointer;
+  max-width: 100%;
 }
 kbd { background: #333; padding: 2px 8px; border-radius: 6px; }
 .activer[hidden], .reglages[hidden] { display: none; }

@@ -1,0 +1,10 @@
+{
+  "name": "C'est qui ?",
+  "short_name": "C'est qui ?",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#150f3d",
+  "theme_color": "#150f3d",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

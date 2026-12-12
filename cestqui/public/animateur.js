@@ -4,6 +4,21 @@
   const echapper = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   let ws = null;
   let etat = null;
+  let motDePasse = "";
+  try { motDePasse = localStorage.getItem("cestqui-mdp") || ""; } catch { /* rien */ }
+
+  function demanderMotDePasse(message) {
+    $("verrou").hidden = false;
+    $("verrouMessage").textContent = message;
+    $("champMdp").focus();
+  }
+  $("formMdp").onsubmit = (e) => {
+    e.preventDefault();
+    motDePasse = $("champMdp").value;
+    try { localStorage.setItem("cestqui-mdp", motDePasse); } catch { /* rien */ }
+    $("verrou").hidden = true;
+    envoyer({ type: "bonjour", role: "animateur", motDePasse });
+  };
 
   function envoyer(obj) {
     if (ws?.readyState === 1) ws.send(JSON.stringify(obj));
@@ -153,10 +168,11 @@
 
   function connecter() {
     ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-    ws.onopen = () => ws.send(JSON.stringify({ type: "bonjour", role: "animateur" }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: "bonjour", role: "animateur", motDePasse }));
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
-      if (m.type === "etat") afficher(m.etat);
+      if (m.type === "motDePasse") demanderMotDePasse(m.message);
+      else if (m.type === "etat") afficher(m.etat);
       else if (m.type === "effet" && m.effet.type === "toast") toast(m.effet.texte);
       else if (m.type === "erreur") toast(m.message, "erreur");
     };

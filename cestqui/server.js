@@ -1,8 +1,15 @@
-// Serveur local de « C'est qui ? ».
-//   http://localhost:3333/            → écran du jeu (à capturer dans TikTok LIVE Studio / OBS)
-//   http://localhost:3333/animateur   → ton écran de contrôle (à NE PAS capturer : il montre la réponse)
+// Serveur de « C'est qui ? ».
+//   /            → écran du jeu (celui qu'on met en live)
+//   /animateur   → ton écran de contrôle (à NE PAS montrer en live : il affiche la réponse)
+//
+// Variables d'environnement (toutes facultatives en local) :
+//   MOT_DE_PASSE   mot de passe de l'écran animateur. OBLIGATOIRE si le jeu est en ligne.
+//   TIKTOK_PSEUDO  ton pseudo TikTok : le serveur se branche tout seul sur ton live dès qu'il commence.
+//   EULER_API_KEY  clé Euler Stream si la lecture du chat est refusée sans clé.
+//   PORT, HOTE     port et adresse d'écoute.
 
 import http from "node:http";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,8 +19,12 @@ import { Simulateur } from "./src/simulateur.js";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3333;
-// Par défaut, seul ce PC peut ouvrir le jeu. HOTE=0.0.0.0 pour piloter depuis une tablette du même wifi.
-const HOTE = process.env.HOTE || "127.0.0.1";
+const MOT_DE_PASSE = process.env.MOT_DE_PASSE || "";
+const EN_LIGNE = !!(process.env.RENDER || process.env.EN_LIGNE);
+// En local, seul ce PC peut ouvrir le jeu. En ligne (ou avec un mot de passe), tout le monde peut voir l'écran du jeu.
+const HOTE = process.env.HOTE || (EN_LIGNE || MOT_DE_PASSE ? "0.0.0.0" : "127.0.0.1");
+// L'écran animateur est protégé dès qu'il est joignable depuis un autre appareil.
+const PROTEGE = HOTE !== "127.0.0.1" && HOTE !== "localhost";
 const FICHIER_CLASSEMENT = path.join(ICI, "data", "classement.json");
 
 const mysteres = JSON.parse(fs.readFileSync(path.join(ICI, "data", "mysteres.json"), "utf8"));
@@ -59,11 +70,15 @@ async function connexionTikTok() {
 }
 
 // ───────────── Fichiers ─────────────
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/manifest+json" };
 const ROUTES = { "/": "jeu.html", "/jeu": "jeu.html", "/animateur": "animateur.html" };
 
 const serveur = http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
+  if (url.pathname === "/ping") {
+    res.writeHead(204, { "cache-control": "no-store" });
+    return res.end();
+  }
   const nom = ROUTES[url.pathname] ?? url.pathname.slice(1);
   const fichier = path.join(ICI, "public", path.normalize(nom).replace(/^(\.\.[/\\])+/, ""));
   if (!fichier.startsWith(path.join(ICI, "public")) || !fs.existsSync(fichier) || fs.statSync(fichier).isDirectory()) {
@@ -121,13 +136,44 @@ const ACTIONS = {
   bots: (m) => (m.actif ? simu.demarrerBots() : simu.arreterBots()),
   dire: (m) => jeu.voix(String(m.texte ?? "").slice(0, 300), "haute"),
   tiktokConnecter: async (m) => {
+    reconnexionAuto = false;
     const t = await connexionTikTok();
     await t.connecter(m.pseudo, { cleApi: m.cleApi || process.env.EULER_API_KEY });
   },
-  tiktokDeconnecter: async () => tiktok?.deconnecter(),
+  tiktokDeconnecter: async () => {
+    reconnexionAuto = false;
+    await tiktok?.deconnecter();
+  },
 };
 
-wss.on("connection", (ws) => {
+// ───────────── Mot de passe de l'écran animateur ─────────────
+const echecs = new Map(); // ip → { n, jusqua }
+
+function egal(a, b) {
+  const x = crypto.createHash("sha256").update(String(a)).digest();
+  const y = crypto.createHash("sha256").update(String(b)).digest();
+  return crypto.timingSafeEqual(x, y);
+}
+
+function verifierMotDePasse(req, essai) {
+  if (!PROTEGE) return null;
+  if (!MOT_DE_PASSE) return "Le jeu est en ligne sans mot de passe : ajoute la variable MOT_DE_PASSE chez ton hébergeur, puis redémarre.";
+  const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0].trim();
+  const e = echecs.get(ip);
+  if (e && e.jusqua > Date.now()) return "Trop d'essais. Réessaie dans 10 minutes.";
+  if (essai && egal(essai, MOT_DE_PASSE)) {
+    echecs.delete(ip);
+    return null;
+  }
+  if (essai) {
+    const n = (e?.n ?? 0) + 1;
+    echecs.set(ip, { n, jusqua: n >= 8 ? Date.now() + 10 * 60_000 : 0 });
+    return "Mot de passe incorrect.";
+  }
+  return "Mot de passe demandé.";
+}
+
+wss.on("connection", (ws, req) => {
   ws.role = "jeu";
   ws.on("message", async (brut) => {
     let m;
@@ -137,7 +183,12 @@ wss.on("connection", (ws) => {
       return;
     }
     if (m.type === "bonjour") {
-      ws.role = m.role === "animateur" ? "animateur" : "jeu";
+      ws.role = "jeu";
+      if (m.role === "animateur") {
+        const refus = verifierMotDePasse(req, m.motDePasse);
+        if (refus) return envoyer(ws, { type: "motDePasse", message: refus });
+        ws.role = "animateur";
+      }
       return envoyer(ws, etatPour(ws));
     }
     if (ws.role !== "animateur" || !ACTIONS[m.type]) return;
@@ -150,9 +201,30 @@ wss.on("connection", (ws) => {
   });
 });
 
+// ───────────── Branchement automatique sur le live (TIKTOK_PSEUDO) ─────────────
+let reconnexionAuto = !!process.env.TIKTOK_PSEUDO;
+async function essayerConnexionAuto() {
+  if (!reconnexionAuto || statutTikTok.etat === "connecte" || statutTikTok.etat === "connexion") return;
+  try {
+    const t = await connexionTikTok();
+    await t.connecter(process.env.TIKTOK_PSEUDO, { cleApi: process.env.EULER_API_KEY });
+    if (jeu.phase === "attente") jeu.demarrer();
+  } catch {
+    /* pas encore en live : on réessaie plus tard */
+  }
+}
+if (reconnexionAuto) {
+  setTimeout(essayerConnexionAuto, 3_000);
+  setInterval(essayerConnexionAuto, 60_000);
+}
+
 setInterval(() => jeu.tick(), 250);
 // Le chrono avance : on renvoie l'état une fois par seconde pendant une manche.
 setInterval(() => jeu.phase === "jeu" && diffuserEtat(), 1000);
+
+if (PROTEGE && !MOT_DE_PASSE) {
+  console.warn("⚠️  Le jeu est joignable depuis d'autres appareils mais MOT_DE_PASSE n'est pas défini : l'écran animateur reste verrouillé.");
+}
 
 serveur.listen(PORT, HOTE, () => {
   const base = `http://localhost:${PORT}`;
