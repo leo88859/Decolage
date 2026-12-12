@@ -1,0 +1,18 @@
+{
+  "name": "cestqui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "C'est qui ? — jeu interactif pour live TikTok : le chat pose des questions, le premier qui trouve gagne.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "tiktok-live-connector": "^2.6.0",
+    "ws": "^8.23.2"
+  }
+}

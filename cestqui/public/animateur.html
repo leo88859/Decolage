@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>C'est qui ? — animateur</title>
+  <link rel="stylesheet" href="animateur.css" />
+</head>
+<body>
+  <header class="barre">
+    <h1>🕵️ C'est qui ? <small>écran animateur — ne pas capturer en live</small></h1>
+    <div class="tiktok">
+      <span id="statutTikTok" class="pastille">Déconnecté</span>
+      <input id="pseudoTikTok" placeholder="ton pseudo TikTok (sans @)" autocomplete="off" />
+      <input id="cleApi" placeholder="clé Euler Stream (facultative)" autocomplete="off" type="password" />
+      <button id="btnConnecter">Connecter le live</button>
+      <button id="btnDeconnecter" class="discret">Déconnecter</button>
+    </div>
+  </header>
+
+  <main class="grille">
+    <!-- Colonne 1 : le mystère -->
+    <section class="carte">
+      <h2>Le mystère <span class="phase" id="phase"></span></h2>
+      <div class="secret" id="secret">—</div>
+      <div class="sous" id="alias"></div>
+      <ol class="indices" id="indices"></ol>
+      <div class="boutons">
+        <button id="btnDemarrer" class="principal">▶️ Démarrer la partie</button>
+        <button id="btnLettre">🔤 + Lettre</button>
+        <button id="btnIndice">💡 + Indice</button>
+        <button id="btnReveler" class="danger">👁️ Révéler (personne)</button>
+        <button id="btnSuivant">⏭️ Mystère suivant</button>
+      </div>
+      <label class="champ">Prochaine catégorie
+        <select id="categorie"><option value="">Au hasard</option></select>
+      </label>
+      <div class="infos" id="infos"></div>
+    </section>
+
+    <!-- Colonne 2 : questions -->
+    <section class="carte large">
+      <h2>Questions du chat <span class="sous">Clavier : <kbd>O</kbd> oui · <kbd>N</kbd> non · <kbd>J</kbd> je sais pas · <kbd>X</kbd> ignorer (1re question)</span></h2>
+      <ol class="questions" id="questions"></ol>
+      <h3>Derniers essais <span class="sous">(si le jeu n'a pas reconnu une bonne réponse, clique « Valider »)</span></h3>
+      <ol class="tentatives" id="tentatives"></ol>
+    </section>
+
+    <!-- Colonne 3 : classement, voix, test -->
+    <section class="carte">
+      <h2>🏆 Classement</h2>
+      <ol class="classement" id="classement"></ol>
+      <button id="btnReset" class="discret danger">Remettre le classement à zéro</button>
+
+      <h2>🎙️ Faire parler la voix</h2>
+      <div class="ligne">
+        <input id="texteVoix" placeholder="Ex : Merci à tous, on fait une pause !" />
+        <button id="btnDire">Dire</button>
+      </div>
+
+      <h2>🧪 Mode test (sans live)</h2>
+      <div class="ligne">
+        <input id="simPseudo" placeholder="pseudo" value="testeur" />
+        <input id="simTexte" placeholder="message du chat…" />
+        <button id="btnSimEnvoyer">Envoyer</button>
+      </div>
+      <div class="boutons petits">
+        <button data-sim="question">❓ Question</button>
+        <button data-sim="mauvaise">❌ Mauvaise réponse</button>
+        <button data-sim="bonne">✅ Bonne réponse</button>
+        <button data-sim="likes">❤️ +50 likes</button>
+        <button data-sim="rose">🌹 Rose</button>
+        <button data-sim="roses5">🌹×5</button>
+        <button data-sim="moyen">🍩 Cadeau 30 pièces</button>
+        <button data-sim="gros">🦁 Cadeau 500 pièces</button>
+        <button data-sim="follow">➕ Abonnement</button>
+        <button data-sim="arrivee">👋 Arrivée</button>
+      </div>
+      <label class="ligne case"><input type="checkbox" id="bots" /> Faux live animé (30 faux viewers)</label>
+    </section>
+  </main>
+
+  <div id="toasts"></div>
+  <script src="animateur.js"></script>
+</body>
+</html>

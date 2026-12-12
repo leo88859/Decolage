@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>C'est qui ? — écran du jeu</title>
+  <link rel="stylesheet" href="jeu.css" />
+</head>
+<body>
+  <div id="scene">
+    <div class="fond-lettres" aria-hidden="true"></div>
+
+    <!-- En-tête -->
+    <header class="entete">
+      <div class="logo">C'EST <span>QUI</span> ?</div>
+      <div class="categorie" id="categorie">…</div>
+      <div class="chrono"><div class="chrono-barre" id="chrono"></div></div>
+    </header>
+
+    <!-- Les cases du mystère -->
+    <section class="cases" id="cases"></section>
+
+    <!-- Indices écrits -->
+    <section class="indices" id="indices"></section>
+
+    <!-- Questions du chat -->
+    <section class="tableau">
+      <div class="tableau-titre">
+        <span>💬 Vos questions</span>
+        <span class="petit" id="enAttente"></span>
+      </div>
+      <ol id="tableau"></ol>
+    </section>
+
+    <!-- Likes et cadeaux -->
+    <section class="jauge">
+      <div class="jauge-remplissage" id="jaugeLikes"></div>
+      <div class="jauge-texte"><span>❤️ Likes → indice gratuit</span><span id="jaugeChiffres">0 / 200</span></div>
+    </section>
+    <section class="legende" id="legende">
+      <div><b>🌹 Rose</b> = 1 lettre</div>
+      <div><b>💎 <span id="lgMoyen">10</span>+ pièces</b> = 1 indice</div>
+      <div><b>👑 <span id="lgGros">100</span>+</b> = tu choisis la catégorie</div>
+    </section>
+
+    <!-- Classement -->
+    <aside class="classement">
+      <div class="classement-titre">🏆 Bonnes réponses</div>
+      <ol id="classement"></ol>
+    </aside>
+
+    <div class="aide-bas">Écris une <b>question</b> avec « ? » ou tente une <b>réponse</b> dans le chat !</div>
+
+    <!-- Écrans de fin de manche -->
+    <div class="ecran" id="ecranTrouve" hidden>
+      <div class="carte-trouve">
+        <div class="trouve-titre" id="trouveTitre">🎉 TROUVÉ !</div>
+        <div class="trouve-pseudo" id="trouvePseudo"></div>
+        <div class="trouve-sous">C'était…</div>
+        <div class="trouve-reponse" id="trouveReponse"></div>
+      </div>
+    </div>
+
+    <div class="ecran" id="ecranTop3" hidden>
+      <div class="podium-titre">🏆 TOP 3</div>
+      <div class="podium" id="podium"></div>
+      <div class="podium-sous">Le prochain mystère arrive…</div>
+    </div>
+
+    <div class="ecran" id="ecranAttente" hidden>
+      <div class="accueil">
+        <div class="logo grand">C'EST <span>QUI</span> ?</div>
+        <p>Un mystère se cache derrière les cases.</p>
+        <p>Pose des <b>questions</b> dans le chat :<br />on répond par <b>OUI</b> ou <b>NON</b>.</p>
+        <p>Le <b>premier</b> qui trouve gagne !</p>
+        <p class="petit">La partie commence bientôt…</p>
+      </div>
+    </div>
+
+    <div class="choix-categorie" id="choixCategorie" hidden></div>
+
+    <div id="toasts"></div>
+  </div>
+
+  <!-- Activation du son (les navigateurs l'exigent) : n'apparaît pas une fois cliqué -->
+  <div id="activer" class="activer">
+    <button id="btnActiver">🔊 Cliquer pour activer la voix et le son</button>
+    <p>Touche <kbd>V</kbd> : réglages de la voix · Touche <kbd>F</kbd> : plein écran</p>
+  </div>
+
+  <!-- Réglages de la voix (touche V) -->
+  <div id="reglages" class="reglages" hidden>
+    <h2>🎙️ Voix de l'animateur</h2>
+    <label>Voix <select id="choixVoix"></select></label>
+    <label>Vitesse <input id="vitesse" type="range" min="0.7" max="1.4" step="0.05" /></label>
+    <label>Hauteur <input id="hauteur" type="range" min="0.6" max="1.5" step="0.05" /></label>
+    <label>Volume voix <input id="volumeVoix" type="range" min="0" max="1" step="0.05" /></label>
+    <label>Volume sons <input id="volumeSons" type="range" min="0" max="1" step="0.05" /></label>
+    <label class="ligne"><input id="voixActive" type="checkbox" /> Voix activée</label>
+    <div class="boutons">
+      <button id="testVoix">Tester</button>
+      <button id="fermerReglages">Fermer (V)</button>
+    </div>
+    <p class="petit">Astuce : les voix « Natural » ou « Online » (Microsoft Edge) et « Google français » (Chrome) sont les plus naturelles.</p>
+  </div>
+
+  <script src="sons.js"></script>
+  <script src="jeu.js"></script>
+</body>
+</html>
